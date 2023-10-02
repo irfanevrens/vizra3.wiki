@@ -86,7 +86,7 @@ volumes:
 vizra klasörüne `app.dockerfile` dosyası eklenir;
 
 ```shell
-FROM php:5.5-fpm-alpine
+FROM php:5.6-fpm-alpine
 
 RUN docker-php-ext-install mysql
 
