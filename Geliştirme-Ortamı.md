@@ -1,5 +1,3 @@
-# Geliştirme Ortamı
-
 Geliştirme ortamı olarak docker tercih edilebilir. Proje için vizra isimli genel bir klasör oluşturulduktan sonra 
 bu repo site isimli bir klasöre `git clone` yöntemi ile çekilir.
 
