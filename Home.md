@@ -6,11 +6,75 @@ Hoşgeldiniz. Bu döküman sistemin incelenmesi ile ortaya çıkan analiz detayl
 
 Bu başlık altında sistemi oluşturan bileşenler ele alınır.
 
-### Servis
+### Service
 
 #### expire
 
 Sadece ücretsiz ve tekrarlı olmayan yani tek seferlik ödemeli siparişler için kullanılan bir bilgidir. Bu bilgi ile bir siparişin bitiş zamanı hesaplanır.
+
+### OrderBill
+
+#### parentID
+
+TODO
+
+#### orderID
+
+Hangi siparişe ait olduğunu belirtir.
+
+#### clientID
+
+Hangi müşteriye ait olduğunu belirtir.
+
+#### paymentID
+
+TODO
+
+#### status
+
+* `paid` ödendi demektir.
+* `unpaid` henüz ödenmedi demektir.
+
+#### type
+
+* `recurring` tekrarlı ödeme demektir.
+* `onetime` tek seferlik ödeme demektir.
+
+#### amount
+
+Ödeme miktarını belirtir.
+
+#### paycurID
+
+Ödemenin hangi para birimi ile yapılacağını belirtir.
+
+#### xamount
+
+TODO
+
+#### description
+
+Ödeme için açıklama bilgisidir.
+
+#### mail_count
+
+TODO
+
+#### dateDue
+
+Ödemenin son tarihini belirtir.
+
+#### datePayed
+
+Ödemenin yapıldığı tarihi belirtir.
+
+#### dateStart
+
+TODO
+
+#### dateEnd
+
+TODO
 
 ## Yeni Genel Sipariş Ekleme
 
@@ -45,8 +109,32 @@ Yeni bir servis siparişi alanadı siparişinden farklı bir akışa sahiptir. G
 * Müşterinin bulunduğu grup için bir indirim oranı tanımlandıysa ve bu oran 0'dan büyük 1'den küçük ise
   * hem `$price` bilgisine hem de `$setup` ücretine bu indirim oranı yansıtılır.
 * Siparişler tablosuna eldeki bilgiler ile yeni kayıt eklenir.
-* `$payType` bilgisi `free` ya da `onetime` ise siparişin bitiş tarihi belirlenmelidir. Bitiş tarihi belirlenirken başlangıç tarih bilgisi kullanılır.
+* `$payType` bilgisi `free` ya da `onetime` ise siparişin bitiş tarihi belirlenir. Bitiş tarihi belirlenirken başlangıç tarih bilgisi kullanılır.
   * Servis için bitiş tarihi `never` olarak işaretlendiyse geriye 0 dönülür. Bu bitiş tarihinin olmadığı anlamına gelir.
+  * Servis'e ait `expires` bilgisi gün, ay ya da yıl bazlı belirlenebiliyor. Buna göre bitiş tarihi hesaplanır ve sipariş için `dateEnd` bilgisi olarak kaydedilir.
+* Bu aşamadan sonra siparişin servis ile bağlanması aşamasına geçilir.
+  * Servis için bir serverId bilgisi belirlenmişse  bu bilgi siparişin `serverID` bilgisi olarak kaydedilir.
+  * Servise ait özellikler elde edilir ve her bir özellik için şu işlemler yapılır;
+    * Servis özellik tipi için `encrypted` bilgisi `true` ise servis özelliği `encrypt` edilir.
+    * Bu bilgi sipariş özelliği olarak veritabanına eklenir. `clientCanSee` bilgisi de servis özelliğindeki bilgi ile aynı olacak şekilde eklenmiş olur.
+* form'dan submit edilen `serverID` bilgisi siparişe ait `serverID` bilgisi üzerinde yazılır.
+  * Sunucu seçme işlemi servis bazında ayarlanabiliyor. Bir servisin bir sunucu ile ilişkilendirilmesi mümkün olabiliyor.
+* Sipariş sırasında girilen özelliklerin eklenmesi aşamasına geçilir.
+  * Servis özellik tiplerinden `encrypted` olanların listesi elde edilir.
+  * İlgili girilen özellik encrypted bir özellik ise girilen değer `encrypt` edilir.
+  * Elde edilen değer sipariş özelliği olarak eklenir.
+* Siparişin isim bilgisi belirlenir.
+  * Servisin adı doğrudan alınır.
+  * Eğer varsa servise ait `settingID` bilgisine ait detaylara da bakılır.
+    * servis özellik tiplerine bakarak bu ayar bilgisine ait detaylar elde edilir.
+    * İlgili özellik `encrypted` durumdaysa bilgi `decrypt` edilir ve bilgi boş değilse servis adı ile birleştirilir. Servis Adı (Özellik İçeriği) formatında.
+  * Elde edilen başlık bilgisi sipariş `title` bilgisine kaydedilir.
+* Sipariş için start fonksiyonu tetiklenir ve sipariş için şu işlemler yapılır;
+  * `$paymentID` değişleni 0'dır. `$paid`, `$genbill` ve `$prov` bilgileri formdan alınmıştır. `$sendmail` bilgisi false olarak gönderilir.
+  * `$paid` true ise $order_status bilgisi `pending-provision` değilse `pending-payment` olarak set edilir.
+  * `$paid` true ise $queue_status bilgisi `pending` değilse `pending-payment` olarak set edilir.
+  * sipariş için ödeme seçenekleri varsa ve ana siparişse yani addon siparişi değilse aynı zamanda `$genbill` true ise;
+    * Yeni bir `OrderBill` oluşturulur.
 
 ## Yeni Alanadı Siparişi Ekleme
 
