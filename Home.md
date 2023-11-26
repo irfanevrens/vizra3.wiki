@@ -6,6 +6,12 @@ Hoşgeldiniz. Bu döküman sistemin incelenmesi ile ortaya çıkan analiz detayl
 
 Bu başlık altında sistemi oluşturan bileşenler ele alınır.
 
+### Client
+
+#### fnote
+
+Flash not bilgisidir. Not alanı boş değilse müşteri detay sayfasının üst kısmında uyarı olarak gösterilir. Müşteriye ait dikkat çeken bir not gerektiğinde kullanılabilir.
+
 ### Service
 
 #### expire
