@@ -10,7 +10,12 @@ Bu başlık altında sistemi oluşturan bileşenler ele alınır.
 
 #### expire
 
-Sadece ücretsiz ve tekrarlı olmayan yani tek seferlik ödemeli siparişler için kullanılan bir bilgidir. Bu bilgi ile bir siparişin bitiş zamanı hesaplanır.
+Sadece ücretsiz ve tekrarlı olmayan yani tek seferlik ödemeli siparişler için kullanılan bir bilgidir. Bu bilgi ile bir siparişin bitiş zamanı hesaplanır. Muhtemel değerler şu şekildedir;
+
+* `never`
+* x day
+* x month
+* x year
 
 ### OrderBill
 
@@ -62,7 +67,7 @@ TODO
 
 #### dateDue
 
-Ödemenin son tarihini belirtir.
+Ödemenin son tarihini belirtir. Sipariş oluştururken sipariş tarihi girildiyse girilen sipariş tarihi son ödeme tarihi olarak değerlendirilir. Eğer sipariş tarihi girilmediyse `bugün` sipariş tarihi olarak dikkate alınacağı için son ödeme tarihi de `bugün` olarak kaydedilir.
 
 #### datePayed
 
@@ -135,6 +140,76 @@ Yeni bir servis siparişi alanadı siparişinden farklı bir akışa sahiptir. G
   * `$paid` true ise $queue_status bilgisi `pending` değilse `pending-payment` olarak set edilir.
   * sipariş için ödeme seçenekleri varsa ve ana siparişse yani addon siparişi değilse aynı zamanda `$genbill` true ise;
     * Yeni bir `OrderBill` oluşturulur.
+      * `orderID`, ve `paycurID` bilgisi siparişten doğrudan alınır. `type` bilgisi ise parametre olarak gelir. `onetime` ya da `recurring` olarak gelir.
+      * `billID` bilgisi rasgele 7 basamaklı bir sayı olarak üretilir.
+      * `dateStart` olarak hesaplanan `$dateStart` değişkeni kullanılır.
+      * `dateEnd` ise `$dateStart` ve siparişe ait `period` bilgisi kullanılarak hesaplanır. Periyot bilgisi ay döngüsünü ifade eder. Yani 5 ise 5 ay anlamındadır. Buna göre `dateEnd` bilgisi hesaplanmış olur.
+      * `dateDue` olarak `$dateStart` değişkeni dikkate alınır. Sipariş başlangıç tarihi aynı zamanda son ödeme tarihi olarak değerlendirilir.
+      * `amount` bilgisi siparişe ait `price` bilgisi kullanılarak tanımlanır. Eğer sipariş için bir `discount` varsa bu indirim oranı ile `$amount * (1 - $discount)` formülü ile hesaplama yapılarak kaydedilir.
+      * `xamount` bilgisine ise eklenen sipariş para birimi ana para biriminden farklı ise ana para birimi özelinde ne kadar olduğunu saklamak amacıyla kullanılır. Örneğin ana para birimi TL ise ve dolar kuru ise 30 ise bu durumda amount 10 USD ise xamount 300 TL olacaktır.
+      * `paymentID` bilgisi ise `$paymentID` değişkeni üzerinden kaydedilir.
+      * `$paid` true ise
+        * `status` bilgisi `paid` olarak kaydedilir.
+        * `datePayed` bilgisi şuan olarak kaydedilir.
+        * `$paymentID` bilgisi varsa `paymentID` olarak kaydedilir.
+        * Bu aşamada `type` bilgisi `recurring` ise `createNext` fonksiyonu daha önce çalışırılıyormuş ama iptal edilmiş. Gerekçesinin ne olduğuna daha sonra bakılacak.
+      * `xamount` bilgisi `amount` bilgisi ve ilgili `paycurID` bilgisi için kullanılan `ratio` bilgisi kullanılarak hesaplanır ve kaydedilir.
+  * Servis için kurulum ücreti varsa yani 0'dan büyükse ve `$genbill` true ise;
+    * `onetime` tipinde yeni bir `OrderBill` oluşturulur.
+      * aynı şekilde, `orderID` ve `paycurID` bilgileri siparişten alınır. `billID` ise random bir şekilde üretilir.
+      * `dateStart` ve `dateEnd` bilgileri siparişin `dateStart` bilgisi dikkate alınarak kaydedilir. `dateDue` bilgisi de siparişin `dateStart` bilgisi dikkate alınarak kaydedilir.
+      * `amount` bilgisi servis kurulum maliyeti dikkate alınarak ve sipariş indirim oranı varsa ona göre hesaplanarak kaydedilir.
+      * `xamount` bilgisi de ilgili para birim kuruna göre hesaplanarak kaydedilir.
+      * `paymentID` bilgisi ise `$paymentID` değişkeni üzerinden kaydedilir.
+      * `description` bilgisi `İlk Ödeme` olarak kaydedilir.
+      * `$paid` true ise
+        * `status` bilgisi `paid` olarak kaydedilir.
+        * `datePayed` bilgisi şuan olarak kaydedilir.
+        * `$paymentID` bilgisi varsa `paymentID` olarak kaydedilir.
+        * Bu aşamada `type` bilgisi `recurring` ise `createNext` fonksiyonu daha önce çalışırılıyormuş ama iptal edilmiş. Gerekçesinin ne olduğuna daha sonra bakılacak.
+      * `xamount` bilgisi `amount` bilgisi ve ilgili `paycurID` bilgisi için kullanılan `ratio` bilgisi kullanılarak hesaplanır ve kaydedilir.
+  * Servis için `moduleID` seçilmiş ise ve sipariş ana bir sipariş ise addon siparişi değilse;
+    * servis için `provisionType` bilgisi `auto` ve `$prov` bilgisi true ise;
+      * modül komut kuyruğuna yeni iş kaydı eklenir, yani auto provision uygulanmış olur.
+        * komut olarak `create`
+        * status olarak `$queue_status` değişkenine ait bilgi
+        * ve `$paymentID` bilgisi gönderilir.
+    * diğer durum için manual provision uygulanır;
+      * `orderstatus` isminde bir job oluşturulur. `orderStatus` bilgisi `pending-provision` olarak ayarlanır. Diğer bilgiler de set edildikten sonra job start edilir.
+    * Her iki durumda da `$order_status` değişkeni kullanılarak `setOrderStatus` fonksiyonu çağrılır.
+      * `order_status` bilgisi `active` ise ve sipariş durumu `pending-provision` ya da `pending-payment` ise;
+        * Servis için `templateID` bilgisi tanımlanmış ise;
+          * İlgili `Email_template` template tetiklenir.
+        * Servis için `notifyOnOrderDepID` tanımlanmışsa, yani sipariş oluştuğunda ilgili departmanı bilgilendir aktif ise;
+          * İlgili departman için `notifyNewOrder` fonksiyonu tetiklenir.
+      * `order_status` bilgisi `suspended` ise ve sipariş durumu `active` ise;
+        * 17 numaralı `Email_template` template tetiklenir.
+        * İlgili modül için `suspend` komutunu çalıştırması için modül iş kuyruğuna ekleme yapılır.
+      * `order_status` bilgisi `inactive` ise ve sipariş durumu `active` ya da `suspended` ise;
+        * 23 numaralı `Email_template` template tetiklenir.
+        * İlgili modül için `terminate` komutunu çalıştırması için modül iş kuyruğuna ekleme yapılır.
+      * `order_status` bilgisi `active` ise ve sipariş durumu `suspended` ise;
+        * 18 numaralı `Email_template` template tetiklenir.
+        * İlgili modül için `unsuspend` komutunu çalıştırması için modül iş kuyruğuna ekleme yapılır.
+      * `order_status` bilgisi `deleted` ise;
+        * 19 numaralı `Email_template` template tetiklenir.
+      * Siparişe ait eklenti (addon) siparişlerinin de `status` bilgisi aynı şekilde `order_status` olarak güncellenir.
+      * Siparişe ait `status` bilgisi de `order_status` olarak güncellenir.
+  * Servis için `moduleID` seçilmemişse yani `no module` durumunda ise;
+    * `$paid` true ise;
+      * Sipariş için `setOrderStatus` fonksiyonu `active` parametresi ile çalıştırılır.
+    * `$paid` true değilse;
+      * `orderstatus` isminde bir job oluşturulur. `orderStatus` bilgisi `active` olarak ayarlanır. Diğer bilgiler de set edildikten sonra job start edilir.
+  * `post-provision commands` aşamasına geçilir.
+    * Servise ait `moduleCmd` bilgisi boş değilse;
+      * addon bir siparişse ona göre yoksa ana siparişe göre işleme devam edilir.
+      * İlgili servis için `provisionType` bilgisi `auto` ise ve `$prov` true ise;
+        * İlgili servise ait `moduleCmd` komutu `$queue_status` bilgisi ile birlikte ve `$paymentID` bilgiside kullanılarak modül komut kuyruğuna ekleme yapılır.
+  * Siparişe ait `setTitle` fonksiyonu tetiklenir ve sipariş adı tespit edilerek kaydedilir.
+  * `$sendmail` bilgis true ise;
+    * 14 numaralı `Email_template` template tetiklenir.
+* Siparişe ait `setTitle` fonksiyonu tetiklenir ve sipariş adı tespit edilerek kaydedilir.
+* Sipariş detay sayfasına yönlendirme yapılır.
 
 ## Yeni Alanadı Siparişi Ekleme
 
